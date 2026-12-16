@@ -382,10 +382,10 @@
                     </button>
                 </div>
                 <p class="tracking-hint">
-                    <span data-i18n="tracking_hint_text">示例运单号：</span>
-                    <a href="#" onclick="fillSample(event, 'EV20260624001')">EV20260624001</a> ·
-                    <a href="#" onclick="fillSample(event, 'EV20260624002')">EV20260624002</a> ·
-                    <a href="#" onclick="fillSample(event, 'EV20260624003')">EV20260624003</a>
+                    <span data-i18n="tracking_hint_text">格式示例（点击填入，再按查询）：</span>
+                    <a href="#" onclick="fillSample(event, 'MSKU0000000')">MSKU0000000</a> ·
+                    <a href="#" onclick="fillSample(event, 'OOCU0000000')">OOCU0000000</a> ·
+                    <a href="#" onclick="fillSample(event, 'COSU0000000000')">COSU0000000000</a>
                 </p>
             </div>
 
@@ -422,6 +422,15 @@
                     <a href="#" id="carrierLink" class="btn-track" style="display:inline-flex; text-decoration:none;" target="_blank" rel="noopener">
                         <span>&#x1F517;</span> <span data-i18n="tracking_go_carrier">前往船公司官网查询</span>
                     </a>
+                </div>
+                <div class="carrier-direct" id="carrierDirect" style="margin-top:16px;">
+                    <p style="margin-bottom:8px;" data-i18n="tracking_carrier_direct">按船公司直达（选定船司后打开官网，自动带入单号）</p>
+                    <select id="carrierSelect" style="padding:10px 12px;border:2px solid var(--border);border-radius:var(--radius-sm);font-size:0.95rem;">
+                        <option value="" data-i18n="tracking_select_carrier">选择船公司</option>
+                    </select>
+                    <button type="button" class="btn-track" style="display:inline-flex;margin-left:8px;" onclick="openCarrierDirect()">
+                        <span>&#x1F517;</span> <span data-i18n="tracking_open_carrier">打开官网</span>
+                    </button>
                 </div>
                 <a href="contact.html" class="btn-track" style="display:inline-flex; text-decoration:none;">
                     <span>&#x1F4DE;</span> <span data-i18n="tracking_contact_service">联系客服</span>
@@ -493,35 +502,46 @@
     // 数据来源：嘉旅自建边缘代理（解决 TrackingMCP 的 CORS 限制）
     // 代理不可用时自动降级到船公司官网跟踪页，保证客户始终有下一步。
 
-    // 代理端点候选：按顺序尝试，第一个成功即用。隧道地址变更时可在此增补。
-    const TRACK_ENDPOINTS = [
-        'https://sofa-sequence-covers-shop.trycloudflare.com'
-    ];
+    // 代理端点：始终从同源 data/track-endpoints.json 读取（NAS 定时任务会在隧道轮换后自动更新）。
+    // 不再内置固定 trycloudflare 地址，避免重启换址后长期指向失效链接。
+    const TRACK_ENDPOINTS = [];
 
-    // 箱号前缀 -> 船公司官网跟踪页模板（代理不可用时的本地兜底）
+    // 前缀 -> 船公司官网跟踪页模板（代理不可用时的本地兜底，已实测入口可达）
     const CARRIER_DEEP_LINKS = {
         MSKU: 'https://www.maersk.com/tracking/{ref}', MRKU: 'https://www.maersk.com/tracking/{ref}',
+        MAEU: 'https://www.maersk.com/tracking/{ref}',
         MSNU: 'https://www.msc.com/en/track-a-shipment?agencyPath=mwi&trackingNumber={ref}',
         MSCU: 'https://www.msc.com/en/track-a-shipment?agencyPath=mwi&trackingNumber={ref}',
         CMAU: 'https://www.cma-cgm.com/ebusiness/tracking/search?SearchBy=BL&Reference={ref}',
         CMDU: 'https://www.cma-cgm.com/ebusiness/tracking/search?SearchBy=BL&Reference={ref}',
-        CSNU: 'https://elines.cma-cgm.com/en/online-business/edi/edi-shipment-tracking?BLReference={ref}',
-        COSU: 'https://elines.cma-cgm.com/en/online-business/edi/edi-shipment-tracking?BLReference={ref}',
+        CSNU: 'https://elines.coscoshipping.com/ebusiness/cargotracking',
+        COSU: 'https://elines.coscoshipping.com/ebusiness/cargotracking',
         HLXU: 'https://www.hapag-lloyd.com/en/online-business/track/track-by-booking-solution?searchBy=BL&reference={ref}',
         HLCU: 'https://www.hapag-lloyd.com/en/online-business/track/track-by-booking-solution?searchBy=BL&reference={ref}',
         ZIMU: 'https://www.zim.com/tools/track-a-shipment?consnumber={ref}',
-        ONEU: 'https://www.one-line.com/en/track-and-trace?reference={ref}',
-        EGHU: 'https://www.evgu.com/en/track-trace?blno={ref}',
+        ONEU: 'https://www.one-line.com/one-ecom/manage-shipment/cargo-tracking',
+        ONEY: 'https://www.one-line.com/one-ecom/manage-shipment/cargo-tracking',
+        EGHU: 'https://ct.shipmentlink.com/servlet/TDB1_CargoTracking.do',
+        EGLV: 'https://ct.shipmentlink.com/servlet/TDB1_CargoTracking.do',
+        EMCU: 'https://ct.shipmentlink.com/servlet/TDB1_CargoTracking.do',
+        EISU: 'https://ct.shipmentlink.com/servlet/TDB1_CargoTracking.do',
         OOLU: 'https://www.oocl.com/eng/ourservices/eservices/cargotracking/Pages/cargotracking.aspx?ctSearchType=BL&ctShipmentNumber={ref}',
+        OOCU: 'https://www.oocl.com/eng/ourservices/eservices/cargotracking/Pages/cargotracking.aspx?ctSearchType=BL&ctShipmentNumber={ref}',
         YMLU: 'https://www.yangming.com/e-service/Track_Trace/ctm_tracking.aspx?BLADINGNO={ref}',
-        TGHU: 'https://www.oocl.com/eng/ourservices/eservices/cargotracking/Pages/cargotracking.aspx?ctSearchType=BL&ctShipmentNumber={ref}'
+        WHLU: 'https://www.wanhai.com/views/TrackTrace.xhtml',
+        WHL: 'https://www.wanhai.com/views/TrackTrace.xhtml',
+        CULU: 'https://www.culines.com/',
+        CUL: 'https://www.culines.com/'
     };
 
     const CARRIER_NAMES = {
         MAEU: 'Maersk 马士基', MSCU: 'MSC 地中海航运', CMDU: 'CMA CGM 达飞',
-        COSU: 'COSCO 中远海运', HLCU: 'Hapag-Lloyd 赫伯罗特', ZIMU: 'ZIM 以星',
-        ONEY: 'ONE 海洋网联', EGLV: 'Evergreen 长荣', OOLU: 'OOCL 东方海外',
-        YMLU: 'Yang Ming 阳明'
+        COSU: 'COSCO 中远海运', CSNU: 'COSCO 中远海运', HLCU: 'Hapag-Lloyd 赫伯罗特',
+        ZIMU: 'ZIM 以星', ONEY: 'ONE 海洋网联',
+        EGLV: 'Evergreen 长荣', EGHU: 'Evergreen 长荣', EMCU: 'Evergreen 长荣', EISU: 'Evergreen 长荣',
+        OOLU: 'OOCL 东方海外', OOCU: 'OOCL 东方海外',
+        YMLU: 'Yang Ming 阳明', WHLU: 'Wan Hai 万海', WHL: 'Wan Hai 万海',
+        CULU: 'CUL 中联航运', CUL: 'CUL 中联航运'
     };
 
     // 状态 -> 官网现有样式类
@@ -550,9 +570,16 @@
     };
 
     function localDeepLink(ref) {
-        const p = (ref || '').toUpperCase().slice(0, 4);
-        if (CARRIER_DEEP_LINKS[p]) return CARRIER_DEEP_LINKS[p].replace('{ref}', ref);
+        const r = (ref || '').toUpperCase();
+        const p4 = r.slice(0, 4);
+        const p3 = r.slice(0, 3);
+        if (CARRIER_DEEP_LINKS[p4]) return CARRIER_DEEP_LINKS[p4].replace('{ref}', ref);
+        if (CARRIER_DEEP_LINKS[p3]) return CARRIER_DEEP_LINKS[p3].replace('{ref}', ref);
         return 'https://www.google.com/search?q=' + encodeURIComponent(ref + ' tracking');
+    }
+
+    function isSearchFallback(url) {
+        return !url || url.indexOf('google.com/search') !== -1;
     }
 
     function carrierLabel(code) {
@@ -604,20 +631,48 @@
 
     function fillSample(e, waybill) {
         e.preventDefault();
-        document.getElementById('trackingInput').value = waybill;
-        trackCargo();
+        const input = document.getElementById('trackingInput');
+        input.value = waybill;
+        input.focus();
+    }
+
+    const CARRIER_DIRECT_LIST = ['MAEU', 'MSCU', 'CMDU', 'COSU', 'HLCU', 'ZIMU', 'ONEY',
+                                 'EGLV', 'OOLU', 'YMLU', 'WHLU', 'CUL'];
+
+    function initCarrierSelect() {
+        const sel = document.getElementById('carrierSelect');
+        if (!sel || sel.options.length > 1) return;
+        CARRIER_DIRECT_LIST.forEach(function (code) {
+            const opt = document.createElement('option');
+            opt.value = code;
+            opt.textContent = CARRIER_NAMES[code];
+            sel.appendChild(opt);
+        });
+    }
+
+    function openCarrierDirect() {
+        const sel = document.getElementById('carrierSelect');
+        const code = sel ? sel.value : '';
+        if (!code || !CARRIER_DEEP_LINKS[code]) return;
+        let url = CARRIER_DEEP_LINKS[code];
+        if (url.indexOf('{ref}') !== -1) {
+            url = url.replace('{ref}', document.getElementById('trackingInput').value.trim().toUpperCase());
+        }
+        window.open(url, '_blank', 'noopener');
     }
 
     function showNotFound(ref, deepLink) {
         const notFound = document.getElementById('notFound');
         const fb = document.getElementById('fallbackActions');
         const link = document.getElementById('carrierLink');
-        if (deepLink) {
+        if (deepLink && !isSearchFallback(deepLink)) {
             link.href = deepLink;
             fb.style.display = 'block';
         } else {
+            // 租箱前缀 / 纯数字提单识别不出船司：不丢进 Google，交给「按船司直达」
             fb.style.display = 'none';
         }
+        initCarrierSelect();
         notFound.classList.add('show');
         notFound.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
