@@ -523,13 +523,13 @@
         MSCU: 'https://www.msc.com/en/track-a-shipment?agencyPath=mwi&trackingNumber={ref}',
         CMAU: 'https://www.cma-cgm.com/ebusiness/tracking/search?SearchBy=BL&Reference={ref}',
         CMDU: 'https://www.cma-cgm.com/ebusiness/tracking/search?SearchBy=BL&Reference={ref}',
-        CSNU: 'https://elines.coscoshipping.com/ebusiness/cargotracking',
-        COSU: 'https://elines.coscoshipping.com/ebusiness/cargotracking',
+        CSNU: 'https://elines.coscoshipping.com/scct/public/ct/base?lang=zh&trackingType={type}&number={ref}',
+        COSU: 'https://elines.coscoshipping.com/scct/public/ct/base?lang=zh&trackingType={type}&number={ref}',
         HLXU: 'https://www.hapag-lloyd.com/en/online-business/track/track-by-booking-solution?searchBy=BL&reference={ref}',
         HLCU: 'https://www.hapag-lloyd.com/en/online-business/track/track-by-booking-solution?searchBy=BL&reference={ref}',
         ZIMU: 'https://www.zim.com/tools/track-a-shipment?consnumber={ref}',
-        ONEU: 'https://www.one-line.com/one-ecom/manage-shipment/cargo-tracking',
-        ONEY: 'https://www.one-line.com/one-ecom/manage-shipment/cargo-tracking',
+        ONEU: 'https://www.one-line.com/ecom/CUP_HOM_3301.do?trakNoParam={ref}&trakNoTpCdParam=C',
+        ONEY: 'https://www.one-line.com/ecom/CUP_HOM_3301.do?trakNoParam={ref}&trakNoTpCdParam=C',
         EGHU: 'https://ct.shipmentlink.com/servlet/TDB1_CargoTracking.do',
         EGLV: 'https://ct.shipmentlink.com/servlet/TDB1_CargoTracking.do',
         EMCU: 'https://ct.shipmentlink.com/servlet/TDB1_CargoTracking.do',
@@ -539,9 +539,32 @@
         YMLU: 'https://www.yangming.com/e-service/Track_Trace/ctm_tracking.aspx?BLADINGNO={ref}',
         WHLU: 'https://www.wanhai.com/views/TrackTrace.xhtml',
         WHL: 'https://www.wanhai.com/views/TrackTrace.xhtml',
-        CULU: 'https://www.culines.com/',
-        CUL: 'https://www.culines.com/'
+        CULU: 'https://www.culines.com/site/bill?reg={ref}',
+        CUL: 'https://www.culines.com/site/bill?reg={ref}'
     };
+
+    // 11 位标准箱号：4 位箱主前缀 + 7 位数字
+    const CONTAINER_RE = /^[A-Z]{4}\d{7}$/;
+
+    // 统一深链生成：localDeepLink() 与「按船公司直达」共用，避免两处规则不一致
+    function carrierDeepLink(code, ref) {
+        const r = (ref || '').trim().toUpperCase();
+        const tpl = CARRIER_DEEP_LINKS[code];
+        if (!tpl) return null;
+        if (code === 'COSU' || code === 'CSNU') {
+            if (!r) return 'https://elines.coscoshipping.com/ebusiness/cargotracking';
+            const type = CONTAINER_RE.test(r) ? 'containerNumber' : 'blNumber';
+            return tpl.replace('{type}', type).replace('{ref}', r);
+        }
+        if (code === 'ONEY' || code === 'ONEU') {
+            if (!r || !CONTAINER_RE.test(r)) return 'https://www.one-line.com/one-ecom/manage-shipment/cargo-tracking';
+            return tpl.replace('{ref}', r);
+        }
+        if (code === 'CULU' || code === 'CUL') {
+            return r ? tpl.replace('{ref}', r) : 'https://www.culines.com/site/bill';
+        }
+        return tpl.indexOf('{ref}') !== -1 ? tpl.replace('{ref}', r) : tpl;
+    }
 
     const CARRIER_NAMES = {
         MAEU: 'Maersk 马士基', MSCU: 'MSC 地中海航运', CMDU: 'CMA CGM 达飞',
@@ -585,11 +608,13 @@
     };
 
     function localDeepLink(ref) {
-        const r = (ref || '').toUpperCase();
+        const r = (ref || '').trim().toUpperCase();
         const p4 = r.slice(0, 4);
         const p3 = r.slice(0, 3);
-        if (CARRIER_DEEP_LINKS[p4]) return CARRIER_DEEP_LINKS[p4].replace('{ref}', ref);
-        if (CARRIER_DEEP_LINKS[p3]) return CARRIER_DEEP_LINKS[p3].replace('{ref}', ref);
+        let url = null;
+        if (CARRIER_DEEP_LINKS[p4]) url = carrierDeepLink(p4, r);
+        else if (CARRIER_DEEP_LINKS[p3]) url = carrierDeepLink(p3, r);
+        if (url) return url;
         return 'https://www.google.com/search?q=' + encodeURIComponent(ref + ' tracking');
     }
 
@@ -669,11 +694,9 @@
         const sel = document.getElementById('carrierSelect');
         const code = sel ? sel.value : '';
         if (!code || !CARRIER_DEEP_LINKS[code]) return;
-        let url = CARRIER_DEEP_LINKS[code];
-        if (url.indexOf('{ref}') !== -1) {
-            url = url.replace('{ref}', document.getElementById('trackingInput').value.trim().toUpperCase());
-        }
-        window.open(url, '_blank', 'noopener');
+        const ref = document.getElementById('trackingInput').value.trim().toUpperCase();
+        const url = carrierDeepLink(code, ref);
+        if (url) window.open(url, '_blank', 'noopener');
     }
 
     function showNotFound(ref, deepLink) {
