@@ -825,7 +825,7 @@
                 carrier: rec.carrier || '',
                 pol: rec.pol || '',
                 pod: rec.pod || '',
-                vessel: rec.vessel_voyage || '',
+                vessel: (rec.vessel_voyage || '').replace(/\+/g, ' '),
                 etd: rec.etd || '',
                 eta: rec.eta || '',
                 atd: rec.atd || '',
