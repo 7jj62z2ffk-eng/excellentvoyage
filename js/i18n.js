@@ -71,9 +71,14 @@
             tracking_carrier_direct: '选定船司后打开官网查询（部分船司需手动输入单号）',
             tracking_select_carrier: '选择船公司',
             tracking_open_carrier: '打开官网',
+            tracking_paste_hint: '点开后请粘贴单号查询',
+            tracking_copy_ref: '复制单号',
+            tracking_copied: '已复制',
+            tracking_detected_carrier: '已自动识别船司：{carrier}',
+            tracking_source: '数据源自嘉旅业务系统',
             tracking_loading: '正在查询...',
-            tracking_not_found_title: '未找到该运单',
-            tracking_not_found_desc: '请检查运单号是否正确，或联系客服查询',
+            tracking_not_found_title: '暂未在嘉旅在途库中查到该单号',
+            tracking_not_found_desc: '可前往船司官网查询，或联系客服协助',
             tracking_contact_service: '联系客服',
             tracking_go_carrier: '前往船公司官网查询',
             tracking_waybill: '运单号',
@@ -433,9 +438,14 @@
             tracking_carrier_direct: 'Choose a carrier to open its tracking site (some require entering the number manually)',
             tracking_select_carrier: 'Select carrier',
             tracking_open_carrier: 'Open website',
+            tracking_paste_hint: 'Paste the number after the site opens',
+            tracking_copy_ref: 'Copy No.',
+            tracking_copied: 'Copied',
+            tracking_detected_carrier: 'Carrier detected: {carrier}',
+            tracking_source: 'Data from Jialu business system',
             tracking_loading: 'Searching...',
-            tracking_not_found_title: 'Shipment Not Found',
-            tracking_not_found_desc: 'Please check your tracking number or contact customer service',
+            tracking_not_found_title: 'Not found in Jialu in-transit records',
+            tracking_not_found_desc: 'Try the carrier website or contact our service team',
             tracking_contact_service: 'Contact Service',
             tracking_go_carrier: 'Track on Carrier Website',
             tracking_waybill: 'Tracking No.',
@@ -750,6 +760,9 @@
             document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
             applyTranslations();
             updateLangSwitcherUI();
+            try {
+                document.dispatchEvent(new CustomEvent('ev:langchange', { detail: { lang: lang } }));
+            } catch (e) { }
             return true;
         }
         return false;
