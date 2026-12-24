@@ -232,3 +232,48 @@
         }
 
         /* ========== 
+
+/* ========== Official Company Logo ========== */
+.logo-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    height: 46px;
+    padding: 3px;
+    background: #fff;
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+    flex-shrink: 0;
+}
+.logo-badge img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+}
+.footer-brand .logo-badge {
+    width: 108px;
+    height: 103px;
+    padding: 6px;
+    border-radius: 12px;
+}
+@media (max-width: 768px) {
+    .logo-badge { width: 42px; height: 42px; padding: 3px; }
+    .footer-brand .logo-badge { width: 96px; height: 92px; padding: 6px; }
+}
+
+/* Sitemap header alignment with official logo */
+.header-content {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 72px;
+}
+.header-content .logo {
+    color: #fff;
+    white-space: nowrap;
+}
+.header-content nav ul {
+    flex-wrap: nowrap;
+}
