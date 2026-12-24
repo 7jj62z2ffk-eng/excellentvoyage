@@ -524,6 +524,7 @@
         MAEU: 'https://www.maersk.com/tracking/{ref}',
         MSNU: 'https://www.msc.com/en/track-a-shipment?agencyPath=mwi&trackingNumber={ref}',
         MSCU: 'https://www.msc.com/en/track-a-shipment?agencyPath=mwi&trackingNumber={ref}',
+        MEDU: 'https://www.msc.com/en/track-a-shipment?agencyPath=mwi&trackingNumber={ref}',
         CMAU: 'https://www.cma-cgm.com/ebusiness/tracking/search?SearchBy=BL&Reference={ref}',
         CMDU: 'https://www.cma-cgm.com/ebusiness/tracking/search?SearchBy=BL&Reference={ref}',
         CSNU: 'https://elines.coscoshipping.com/scct/public/ct/base?lang=zh&trackingType={type}&number={ref}',
@@ -535,6 +536,7 @@
         ONEY: 'https://www.one-line.com/ecom/CUP_HOM_3301.do?trakNoParam={ref}&trakNoTpCdParam=C',
         EGHU: 'https://ct.shipmentlink.com/servlet/TDB1_CargoTracking.do',
         EGLV: 'https://ct.shipmentlink.com/servlet/TDB1_CargoTracking.do',
+        EGLU: 'https://ct.shipmentlink.com/servlet/TDB1_CargoTracking.do',
         EMCU: 'https://ct.shipmentlink.com/servlet/TDB1_CargoTracking.do',
         EISU: 'https://ct.shipmentlink.com/servlet/TDB1_CargoTracking.do',
         OOLU: 'https://www.oocl.com/eng/ourservices/eservices/cargotracking/Pages/cargotracking.aspx?ctSearchType=BL&ctShipmentNumber={ref}',
@@ -543,7 +545,8 @@
         WHLU: 'https://www.wanhai.com/views/TrackTrace.xhtml',
         WHL: 'https://www.wanhai.com/views/TrackTrace.xhtml',
         CULU: 'https://www.culines.com/site/bill?reg={ref}',
-        CUL: 'https://www.culines.com/site/bill?reg={ref}'
+        CUL: 'https://www.culines.com/site/bill?reg={ref}',
+        CULV: 'https://www.culines.com/site/bill?reg={ref}'
     };
 
     // 11 位标准箱号：4 位箱主前缀 + 7 位数字
@@ -569,6 +572,22 @@
         return tpl.indexOf('{ref}') !== -1 ? tpl.replace('{ref}', r) : tpl;
     }
 
+    // 海管家原始 carrier_code / carrier 名称 -> 官网标准代码（覆盖 21+ 种历史写法，杜绝跳 Google）
+    const CARRIER_CODE_TO_STD = {
+        ANSM: null, CMDU: 'CMDU', COAU: 'COSU', COSU: 'COSU', CULV: 'CUL',
+        EGLU: 'EGLV', EGLV: 'EGLV', GOSU: 'HMM', HLCU: 'HLCU', JLSE: 'WHLU',
+        JLWL: 'YMLU', MEDU: 'MSCU', MHPH: 'EGLV', MSKU: 'MAEU', NSAB: null,
+        NSAC: 'EGLV', ONEY: 'ONEY', OOLU: 'OOLU', SNLG: 'YMLU', SZCL: 'WHLU',
+        SZJK: 'EGLV', SZPA: 'HMM', SZPF: 'ONEY', SZPK: 'WHLU', SZPT: 'CUL',
+        SZUS: 'EGLV', WHLU: 'WHLU', YMJA: 'YMLU', ZIMU: 'ZIMU'
+    };
+    const CARRIER_NAME_TO_STD = {
+        HPL: 'HLCU', ONE: 'ONEY', WHL: 'WHLU', EMC: 'EGLV', OOCL: 'OOLU',
+        ZIM: 'ZIMU', MSC: 'MSCU', MSK: 'MAEU', CMA: 'CMDU', COSCO: 'COSU',
+        CUL: 'CUL', YML: 'YMLU', TSL: 'YMLU', SITC: 'EGLV', HMM: 'HMM',
+        PIL: 'EGLV', 'GOLD STAR': 'HMM', SNL: 'YMLU', ASL: null, '港業航運': null
+    };
+
     const CARRIER_NAMES = {
         MAEU: 'Maersk 马士基', MSCU: 'MSC 地中海航运', CMDU: 'CMA CGM 达飞',
         COSU: 'COSCO 中远海运', CSNU: 'COSCO 中远海运', HLCU: 'Hapag-Lloyd 赫伯罗特',
@@ -586,7 +605,7 @@
         at_transshipment: 'status-transit', transshipment: 'status-transit',
         booked: 'status-pending', empty: 'status-pending', pending: 'status-pending',
         arrived: 'status-delivered', discharged: 'status-delivered', delivered: 'status-delivered',
-        returned_empty: 'status-delivered'
+        returned_empty: 'status-delivered', closed: 'status-delivered'
     };
 
     // 判断当前界面语言，中文显示中文状态名
@@ -607,7 +626,7 @@
         discharged: 'Discharged', delivered: 'Delivered', returned_empty: 'Container Returned',
         gate_in: 'Gate In', gate_out: 'Gate Out', customs_hold: 'Customs Hold',
         at_transshipment: 'At Transshipment', transshipment: 'At Transshipment',
-        exception: 'Exception', unknown: 'Unknown'
+        exception: 'Exception', unknown: 'Unknown', closed: 'Historical / Closed'
     };
 
     function localDeepLink(ref) {
@@ -617,8 +636,8 @@
         let url = null;
         if (CARRIER_DEEP_LINKS[p4]) url = carrierDeepLink(p4, r);
         else if (CARRIER_DEEP_LINKS[p3]) url = carrierDeepLink(p3, r);
-        if (url) return url;
-        return 'https://www.google.com/search?q=' + encodeURIComponent(ref + ' tracking');
+        // 识别不出船司时不跳 Google，交给「按船司直达」与友好提示
+        return url || null;
     }
 
     function isSearchFallback(url) {
@@ -639,7 +658,10 @@
         ZIMU: 'ZIMU', ONEU: 'ONEY', ONEY: 'ONEY',
         EGHU: 'EGLV', EGLV: 'EGLV', EMCU: 'EGLV', EISU: 'EGLV',
         OOLU: 'OOLU', OOCU: 'OOLU', YMLU: 'YMLU', WHLU: 'WHLU', WHL: 'WHLU',
-        CULU: 'CUL', CUL: 'CUL'
+        CULU: 'CUL', CUL: 'CUL', CULV: 'CUL', MEDU: 'MSCU', EGLU: 'EGLV',
+        COAU: 'COSU', YMJA: 'YMLU', JLSE: 'WHLU', JLWL: 'YMLU', GOSU: 'HMM',
+        SNLG: 'YMLU', SZCL: 'WHLU', SZJK: 'EGLV', SZPA: 'HMM', SZPF: 'ONEY',
+        SZPK: 'WHLU', SZPT: 'CUL', SZUS: 'EGLV'
     };
 
     // 按输入前缀识别船司（返回 CARRIER_NAMES / CARRIER_DEEP_LINKS 里的标准代码）
@@ -791,6 +813,51 @@
         return 'unknown';
     }
 
+    // 公开级状态按日期校正：避免已过 ETD/ETA 的旧票继续显示「在途处理中」
+    function publicStatusForRecord(rec) {
+        const zh = rec.public_status_zh || '';
+        const en = rec.public_status_en || '';
+        const base = publicStatusKey(zh, en);
+        const day = function (v) { return (v || '').slice(0, 10); };
+        const now = new Date();
+        const pad = function (n) { return n < 10 ? '0' + n : '' + n; };
+        const todayStr = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
+        const dayDiff = function (a, b) {
+            return Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000);
+        };
+        if (rec.ata || /已到港|已提柜|已送货|清关已完成|delivered|arrived/i.test(zh + ' ' + en)) {
+            return { status: 'arrived', label: isZh() ? '已到港/已提柜' : 'Arrived / Delivered' };
+        }
+        const eta = day(rec.eta);
+        if (eta && eta < todayStr) {
+            if (dayDiff(eta, todayStr) > 30) {
+                return { status: 'closed', label: isZh()
+                    ? '历史记录（已结案，是否已还空请以船司官网为准）'
+                    : 'Historical record (closed; check carrier for empty return)' };
+            }
+            return { status: 'arrived', label: isZh()
+                ? 'ETA 已过（到港状态待船司官网确认）'
+                : 'ETA passed (confirm arrival on carrier site)' };
+        }
+        const etd = day(rec.etd);
+        if (etd && etd < todayStr && /装运准备|已订舱|booked|prepar/i.test(zh + ' ' + en)) {
+            return { status: 'in_transit', label: isZh() ? '运输中' : 'In Transit' };
+        }
+        if (etd && etd > todayStr && /在途处理中|in progress/i.test(zh + ' ' + en)) {
+            return { status: 'booked', label: isZh() ? '已订舱' : 'Booked' };
+        }
+        return { status: base, label: isZh() ? (zh || en) : (en || zh) };
+    }
+
+    function resolveRecordCarrier(ref, rec) {
+        const name = (rec.carrier || '').trim();
+        const code = (rec.carrier_code || '').trim().toUpperCase();
+        return detectCarrierCode(ref)
+            || CARRIER_NAME_TO_STD[name]
+            || CARRIER_CODE_TO_STD[code]
+            || null;
+    }
+
     async function queryViaStaticIndex(ref) {
         const hash = await sha256Hex(normalizeRef(ref));
         try {
@@ -805,15 +872,16 @@
             if (!cfg || !cfg.index || typeof cfg.index !== 'object') return null;
             const rec = cfg.index[hash];
             if (!rec) return null;
-            const code = detectCarrierCode(ref) || rec.carrier_code || '';
+            const std = resolveRecordCarrier(ref, rec);
+            const status = publicStatusForRecord(rec);
             return {
                 ok: true,
                 source_file: 'hgj-tracking-index.json',
                 generated_at: cfg.generated_at || '',
                 identifier: ref,
-                carrier_code: rec.carrier_code || code,
-                carrier_name: rec.carrier || '',
-                carrier: rec.carrier || '',
+                carrier_code: std || rec.carrier_code || '',
+                carrier_name: carrierLabel(std) || rec.carrier || '',
+                carrier: carrierLabel(std) || rec.carrier || '',
                 pol: rec.pol || '',
                 pod: rec.pod || '',
                 vessel: (rec.vessel_voyage || '').replace(/\+/g, ' '),
@@ -821,12 +889,12 @@
                 eta: rec.eta || '',
                 atd: rec.atd || '',
                 ata: rec.ata || '',
-                status: publicStatusKey(rec.public_status_zh, rec.public_status_en),
-                status_label: isZh() ? (rec.public_status_zh || rec.public_status_en) : (rec.public_status_en || rec.public_status_zh),
+                status: status.status,
+                status_label: status.label,
                 updated_at: rec.updated_at || '',
                 source: isZh() ? '数据源自嘉旅业务系统' : 'Data from Jialu business system',
                 events: [],
-                carrier_site_url: carrierDeepLink(code, ref) || localDeepLink(ref)
+                carrier_site_url: carrierDeepLink(std, ref) || localDeepLink(ref)
             };
         } catch (e) {
             return null;
